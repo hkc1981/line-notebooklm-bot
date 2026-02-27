@@ -1,6 +1,7 @@
 import { Hono } from 'hono'
 import { Env } from './config/env'
 import { handleLineEvent } from './bot/handler'
+import { verifySignature } from './utils/signature'
 
 const app = new Hono<{ Bindings: Env }>()
 
@@ -16,9 +17,12 @@ app.post('/webhook', async (c) => {
 
     const body = await c.req.text()
 
-    // 這裡之後可以加入 LINE 的 Signature 驗證邏輯
-    // 為了效能與邊緣運算相容，可以使用 Web Crypto API 來驗證 HMAC
-
+    // 驗證 LINE 的 Signature (確保請求來自真實的 LINE 伺服器)
+    const isValid = await verifySignature(body, signature, c.env.LINE_CHANNEL_SECRET)
+    if (!isValid) {
+        console.error('Signature validation failed')
+        return c.text('Forbidden: Invalid Signature', 403)
+    }
     try {
         const data = JSON.parse(body)
         const events = data.events || []
